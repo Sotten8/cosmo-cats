@@ -16,15 +16,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class DeliveryController {
 
     private final DeliveryEstimateService deliveryEstimateService;
-    private final DeliveryEstimateMapper mapper;
+    private final DeliveryEstimateMapper deliveryEstimateMapper;
 
-    public DeliveryController(DeliveryEstimateService deliveryEstimateService, DeliveryEstimateMapper mapper) {
+    public DeliveryController(DeliveryEstimateService deliveryEstimateService,
+                              DeliveryEstimateMapper deliveryEstimateMapper) {
         this.deliveryEstimateService = deliveryEstimateService;
-        this.mapper = mapper;
+        this.deliveryEstimateMapper = deliveryEstimateMapper;
     }
 
     @GetMapping
     public DeliveryEstimateResponse estimate(@RequestParam @NotBlank @Size(max = 50) String destination) {
-        return mapper.toDto(deliveryEstimateService.estimate(destination));
+        return deliveryEstimateMapper.toDeliveryEstimateDto(deliveryEstimateService.estimate(destination));
     }
 }
