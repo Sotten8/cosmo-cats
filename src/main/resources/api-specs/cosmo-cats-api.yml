@@ -77,6 +77,8 @@ paths:
                 $ref: '#/components/schemas/ProductResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/UnknownCategory'
         '409':
           $ref: '#/components/responses/Conflict'
         '500':
@@ -128,7 +130,7 @@ paths:
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/UnknownProductOrCategory'
         '409':
           $ref: '#/components/responses/Conflict'
         '500':
@@ -347,8 +349,7 @@ components:
             Stable machine-readable code, safe to switch on and to translate. Either the name of the violated
             constraint (NotNull, NotBlank, Size, Min, Max, DecimalMin, DecimalMax, Digits, Pattern, Email,
             CosmicWordCheck), or one of: TypeMismatch (wrong type of a value), UnknownField (field that is not
-            part of the contract), Required (missing query parameter), CategoryNotFound (categoryId points to
-            nothing). One field is reported at most once.
+            part of the contract), Required (missing query parameter). One field is reported at most once.
           example: DecimalMin
         message:
           type: string
@@ -385,13 +386,25 @@ components:
     ValidationError:
       description: >
         Invalid request: validation failed, a value has the wrong type, the body has an unknown field or is not
-        valid JSON, a parameter is missing or bad, or the referenced category does not exist
+        valid JSON, or a parameter is missing or bad
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
     NotFound:
       description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    UnknownCategory:
+      description: Category not found - the category given in categoryId does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    UnknownProductOrCategory:
+      description: Product not found, or category not found - the category given in categoryId does not exist
       content:
         application/problem+json:
           schema:

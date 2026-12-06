@@ -13,9 +13,7 @@ public interface ProductRepository {
 
     Optional<Product> findById(UUID id);
 
-    Optional<Product> findByNameIgnoreCase(String name);
-
-    Product save(Product product);
+    Product save(Product product) throws DuplicateProductNameException;
 
     boolean deleteById(UUID id);
 }

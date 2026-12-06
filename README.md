@@ -27,8 +27,8 @@ Dependencies point only inwards: `web -> application -> domain`; `infrastructure
     |  |- repository     ports: ProductRepository, CategoryRepository
     |  `- common         PageResult
     |- application       use cases
-    |  |- product        ProductService
-    |  |- delivery       DeliveryEstimateService, DeliveryEstimator (port), DeliveryEstimate
+    |  |- product        ProductService (+ ProductServiceImpl)
+    |  |- delivery       DeliveryEstimateService (+ DeliveryEstimateServiceImpl), DeliveryEstimator (port), DeliveryEstimate
     |  `- exception      DeliveryServiceException, DeliveryTimeoutException
     |- infrastructure    adapters to the outside world
     |  |- persistence    in-memory repositories (until the database is connected)
@@ -53,13 +53,13 @@ Prices are `price` + `currency` (3-letter code, the marketplace uses `GCR` - Gal
 
 ## Errors
 Every error is `application/problem+json`. Validation errors carry `errors[]` with `field`, a stable `code`
-(`NotBlank`, `Size`, `DecimalMax`, `CosmicWordCheck`, `TypeMismatch`, `UnknownField`, `CategoryNotFound`, ...)
+(`NotBlank`, `Size`, `DecimalMax`, `CosmicWordCheck`, `TypeMismatch`, `UnknownField`, ...)
 and a human-readable `message`.
 
 | Situation                                    | Status |
 |----------------------------------------------|--------|
-| Invalid body / parameters, unknown category  | 400    |
-| Product not found                            | 404    |
+| Invalid body / parameters                    | 400    |
+| Product or category not found                | 404    |
 | Product name already taken (any letter case) | 409    |
 | Delivery service answered with an error      | 502    |
 | Delivery service timed out                   | 504    |

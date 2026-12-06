@@ -50,13 +50,6 @@ public class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
-    public Optional<Product> findByNameIgnoreCase(String name) {
-        return store.values().stream()
-                .filter(product -> product.name().equalsIgnoreCase(name))
-                .findFirst();
-    }
-
-    @Override
     public Product save(Product product) {
         synchronized (writeLock) {
             boolean nameTaken = store.values().stream()

@@ -30,11 +30,11 @@ import java.util.UUID;
 public class ProductController {
 
     private final ProductService productService;
-    private final ProductMapper mapper;
+    private final ProductMapper productMapper;
 
-    public ProductController(ProductService productService, ProductMapper mapper) {
+    public ProductController(ProductService productService, ProductMapper productMapper) {
         this.productService = productService;
-        this.mapper = mapper;
+        this.productMapper = productMapper;
     }
 
     @GetMapping
@@ -42,27 +42,27 @@ public class ProductController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
 
-        return mapper.toPageResponse(productService.findAll(page, size));
+        return productMapper.toPageResponse(productService.findAll(page, size));
     }
 
     @GetMapping("/{id}")
     public ProductResponse getById(@PathVariable UUID id) {
-        return mapper.toDto(productService.findById(id));
+        return productMapper.toProductDto(productService.findById(id));
     }
 
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody CreateProductRequest request) {
-        Product created = productService.create(mapper.toDomain(request));
+        Product created = productService.create(productMapper.toCreateProductCommand(request));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(created.id())
                 .toUri();
-        return ResponseEntity.created(location).body(mapper.toDto(created));
+        return ResponseEntity.created(location).body(productMapper.toProductDto(created));
     }
 
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) {
-        return mapper.toDto(productService.update(id, mapper.toDomain(request)));
+        return productMapper.toProductDto(productService.update(id, productMapper.toUpdateProductCommand(request)));
     }
 
     @DeleteMapping("/{id}")
