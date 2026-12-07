@@ -22,6 +22,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.liquibase:liquibase-core")
     runtimeOnly("org.postgresql:postgresql")
 
@@ -31,6 +33,7 @@ dependencies {
     wiremock("org.wiremock:wiremock-standalone:$wiremockVersion")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:postgresql")
@@ -67,5 +70,16 @@ tasks.register<JavaExec>("wiremockRun") {
         "--port", "8089",
         "--root-dir", layout.projectDirectory.dir("wiremock").asFile.absolutePath,
         "--verbose"
+    )
+}
+
+tasks.register<JavaExec>("localCredentials") {
+    group = "application"
+    description = "Writes the JWKS for WireMock and prints JWTs and an API key for local runs"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.cosmocats.marketplace.support.LocalCredentials")
+    args(
+        layout.projectDirectory.dir("wiremock/__files").asFile.absolutePath,
+        layout.buildDirectory.dir("local-credentials").get().asFile.absolutePath
     )
 }

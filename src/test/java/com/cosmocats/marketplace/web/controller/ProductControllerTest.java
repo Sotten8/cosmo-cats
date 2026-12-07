@@ -9,6 +9,7 @@ import com.cosmocats.marketplace.domain.exception.DuplicateProductNameException;
 import com.cosmocats.marketplace.domain.exception.ProductNotFoundException;
 import com.cosmocats.marketplace.domain.model.Product;
 import com.cosmocats.marketplace.web.mapper.ProductMapperImpl;
+import com.cosmocats.marketplace.web.security.SecurityConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -55,7 +57,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ProductController.class)
-@Import(ProductMapperImpl.class)
+@Import({ProductMapperImpl.class, SecurityConfig.class})
+@WithMockUser
 class ProductControllerTest {
 
     private static final String BASE = "/api/v1/products";
@@ -515,4 +518,5 @@ class ProductControllerTest {
 
         assertProblem(result, 405, "method-not-allowed");
     }
+
 }
