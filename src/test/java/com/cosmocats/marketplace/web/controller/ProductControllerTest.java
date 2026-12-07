@@ -23,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -48,6 +49,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -519,4 +521,21 @@ class ProductControllerTest {
         assertProblem(result, 405, "method-not-allowed");
     }
 
+    @Nested
+    @WithAnonymousUser
+    class Authentication {
+
+        @Test
+        void requestWithoutTokenGets401Problem() throws Exception {
+            assertProblem(mockMvc.perform(get(BASE)), 401, "unauthorized");
+            verifyNoInteractions(productService);
+        }
+
+        @Test
+        void requestWithMockJwtIsAuthenticated() throws Exception {
+            when(productService.findAll(0, 10)).thenReturn(new PageResult<>(List.of(), 0, 10, 0));
+
+            mockMvc.perform(get(BASE).with(jwt())).andExpect(status().isOk());
+        }
+    }
 }
