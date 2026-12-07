@@ -4,6 +4,8 @@ info:
   description: >
     API contract for the Cosmo Cats marketplace (anti-gravity yarn balls, cosmic milk and more).
     All endpoints are versioned in the path (/api/v1). Errors follow RFC 9457 (application/problem+json).
+    Every endpoint needs a JWT bearer token signed by the authorization server, except the reports,
+    which are for other services and need an API key in the X-API-KEY header.
   version: 1.0.0
 servers:
   - url: http://localhost:8080
@@ -13,6 +15,10 @@ tags:
     description: CRUD operations over products
   - name: Delivery
     description: Delivery estimates from a 3rd-party service
+  - name: Reports
+    description: Aggregated reports for other services (API key)
+security:
+  - bearerAuth: []
 
 paths:
   /api/v1/products:
@@ -50,6 +56,12 @@ paths:
                 $ref: '#/components/schemas/PagedProducts'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -77,6 +89,12 @@ paths:
                 $ref: '#/components/schemas/ProductResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/UnknownCategory'
         '409':
@@ -106,6 +124,12 @@ paths:
                 $ref: '#/components/schemas/ProductResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -129,6 +153,12 @@ paths:
                 $ref: '#/components/schemas/ProductResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/UnknownProductOrCategory'
         '409':
@@ -144,6 +174,12 @@ paths:
           description: Product deleted
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -177,6 +213,12 @@ paths:
                 $ref: '#/components/schemas/DeliveryEstimate'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '502':
           $ref: '#/components/responses/BadGateway'
         '504':
@@ -184,7 +226,56 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/reports/top-selling-products:
+    get:
+      tags: [Reports]
+      operationId: getTopSellingProducts
+      summary: Most bought products
+      description: >
+        Counts units sold in paid, shipped and delivered orders, most bought first. The data is aggregated
+        and has nothing about a single customer, so it is open to other services with an API key.
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: How many products to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Products ordered by units sold
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductSales'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidApiKey'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        RS256 JWT from the authorization server, checked with its JWKS. The token must have an expiry time,
+        the expected issuer and audience and a roles claim: USER reads the catalog, ADMIN also changes it.
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+      description: Key for other services; only the reports accept it.
   schemas:
     CreateProductRequest:
       type: object
@@ -335,6 +426,21 @@ components:
         currency:
           type: string
           example: GCR
+    ProductSales:
+      type: object
+      required: [productId, productName, totalQuantity]
+      properties:
+        productId:
+          type: string
+          format: uuid
+          example: 44444444-4444-4444-4444-444444444444
+        productName:
+          type: string
+          example: Star-Dust Yarn Ball
+        totalQuantity:
+          type: integer
+          format: int64
+          example: 7
     FieldViolation:
       type: object
       required: [field, code, message]
@@ -411,6 +517,40 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     Conflict:
       description: A product with the same name (ignoring letter case) already exists in that category
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Unauthorized:
+      description: The bearer token is missing, expired, not signed by the authorization server, or has the wrong issuer or audience
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Forbidden:
+      description: The token is valid, but its roles do not allow this operation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    AuthenticationUnavailable:
+      description: The token cannot be checked because the authorization server's keys (JWKS) cannot be loaded
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    InvalidApiKey:
+      description: The X-API-KEY header is missing or holds an unknown key
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: ApiKey header="X-API-KEY"
       content:
         application/problem+json:
           schema:
