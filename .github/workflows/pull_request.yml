@@ -53,7 +53,7 @@ jobs:
         run: |
           cat build/reports/tests/test-summary.md >> "$GITHUB_STEP_SUMMARY" || true
           awk -F, 'NR > 1 { missed += $8; covered += $9 }
-            END { if (missed + covered > 0) printf "%sLine coverage: **%.1f%%** (%d of %d lines)%s", ORS, 100 * covered / (missed + covered), covered, missed + covered, ORS }' \
+            END { if (missed + covered > 0) printf "%sLine coverage: %.1f%% (%d of %d lines)%s", ORS, 100 * covered / (missed + covered), covered, missed + covered, ORS }' \
             build/reports/coverage/coverage.csv >> "$GITHUB_STEP_SUMMARY" || true
 
       # Upload the JaCoCo test coverage report
