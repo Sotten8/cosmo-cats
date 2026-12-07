@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import static com.cosmocats.marketplace.support.TestData.FOOD;
 import static com.cosmocats.marketplace.support.TestData.TOYS;
+import static com.cosmocats.marketplace.support.TestData.UNKNOWN_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class InMemoryCategoryRepositoryTest {
@@ -20,7 +21,7 @@ class InMemoryCategoryRepositoryTest {
     }
 
     @Test
-    void doesNotKnowRandomCategory() {
-        assertThat(categories.existsById(UUID.randomUUID())).isFalse();
+    void doesNotKnowUnknownCategory() {
+        assertThat(categories.existsById(UNKNOWN_ID)).isFalse();
     }
 }

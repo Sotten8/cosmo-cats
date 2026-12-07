@@ -14,12 +14,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class DeliveryEstimateServiceTest {
+class DeliveryEstimateServiceImplTest {
 
     @Mock
     private DeliveryEstimator estimator;
     @InjectMocks
-    private DeliveryEstimateService service;
+    private DeliveryEstimateServiceImpl service;
 
     @Test
     void returnsEstimateFromEstimator() {

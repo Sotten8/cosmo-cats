@@ -7,20 +7,23 @@ import com.cosmocats.marketplace.domain.exception.ProductNotFoundException;
 import com.cosmocats.marketplace.domain.model.Product;
 import com.cosmocats.marketplace.domain.repository.CategoryRepository;
 import com.cosmocats.marketplace.domain.repository.ProductRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static com.cosmocats.marketplace.support.TestData.FOOD;
 import static com.cosmocats.marketplace.support.TestData.TOYS;
+import static com.cosmocats.marketplace.support.TestData.UNKNOWN_ID;
 import static com.cosmocats.marketplace.support.TestData.gcr;
 import static com.cosmocats.marketplace.support.TestData.product;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,14 +34,31 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class ProductServiceTest {
+class ProductServiceImplTest {
+
+    private static final Instant NOW = Instant.parse("2026-02-01T12:00:00Z");
 
     @Mock
     private ProductRepository products;
     @Mock
     private CategoryRepository categories;
-    @InjectMocks
-    private ProductService service;
+
+    private ProductServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ProductServiceImpl(products, categories, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static CreateProductCommand createCommand() {
+        return new CreateProductCommand("Star-Dust Yarn Ball", "A ball of yarn that floats.", gcr("19.99"),
+                10, TOYS, "seller@cosmo-cats.market");
+    }
+
+    private static UpdateProductCommand updateCommand() {
+        return new UpdateProductCommand("Cosmic Milk", "new description", gcr("7.50"),
+                99, FOOD, "new@cosmo-cats.market");
+    }
 
     @Test
     void findAllDelegatesToRepository() {
@@ -58,7 +78,7 @@ class ProductServiceTest {
 
     @Test
     void findByIdThrowsWhenMissing() {
-        UUID id = UUID.randomUUID();
+        UUID id = UNKNOWN_ID;
         when(products.findById(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.findById(id))
@@ -67,53 +87,65 @@ class ProductServiceTest {
     }
 
     @Test
-    void createSavesProductWhenCategoryExistsAndNameIsFree() {
-        Product newProduct = product();
-        when(categories.existsById(newProduct.categoryId())).thenReturn(true);
-        when(products.findByNameIgnoreCase(newProduct.name())).thenReturn(Optional.empty());
-        when(products.save(newProduct)).thenReturn(newProduct);
+    void createSavesProductWithGeneratedIdAndCreationTime() {
+        CreateProductCommand command = createCommand();
+        when(categories.existsById(TOYS)).thenReturn(true);
+        when(products.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Product result = service.create(newProduct);
+        Product result = service.create(command);
 
-        assertThat(result).isEqualTo(newProduct);
-        verify(products).save(newProduct);
+        ArgumentCaptor<Product> saved = ArgumentCaptor.forClass(Product.class);
+        verify(products).save(saved.capture());
+        assertThat(saved.getValue()).isEqualTo(result);
+        assertThat(result.id()).isNotNull();
+        assertThat(result.createdAt()).isEqualTo(NOW);
+        assertThat(result.name()).isEqualTo(command.name());
+        assertThat(result.description()).isEqualTo(command.description());
+        assertThat(result.price()).isEqualTo(command.price());
+        assertThat(result.stock()).isEqualTo(command.stock());
+        assertThat(result.categoryId()).isEqualTo(TOYS);
+        assertThat(result.sellerEmail()).isEqualTo(command.sellerEmail());
+    }
+
+    @Test
+    void createGeneratesDifferentIdsForEachProduct() {
+        when(categories.existsById(TOYS)).thenReturn(true);
+        when(products.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Product first = service.create(createCommand());
+        Product second = service.create(createCommand());
+
+        assertThat(first.id()).isNotEqualTo(second.id());
     }
 
     @Test
     void createFailsWhenCategoryDoesNotExist() {
-        Product newProduct = product();
-        when(categories.existsById(newProduct.categoryId())).thenReturn(false);
+        when(categories.existsById(TOYS)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.create(newProduct))
+        assertThatThrownBy(() -> service.create(createCommand()))
                 .isInstanceOf(CategoryNotFoundException.class)
-                .hasMessageContaining(newProduct.categoryId().toString());
+                .hasMessageContaining(TOYS.toString());
         verify(products, never()).save(any());
     }
 
     @Test
-    void createFailsWhenNameIsTakenByAnotherProduct() {
-        Product newProduct = product();
-        Product other = product(UUID.randomUUID(), newProduct.name().toUpperCase());
-        when(categories.existsById(newProduct.categoryId())).thenReturn(true);
-        when(products.findByNameIgnoreCase(newProduct.name())).thenReturn(Optional.of(other));
+    void createPropagatesDuplicateNameFromRepository() {
+        when(categories.existsById(TOYS)).thenReturn(true);
+        when(products.save(any(Product.class))).thenThrow(new DuplicateProductNameException("Star-Dust Yarn Ball"));
 
-        assertThatThrownBy(() -> service.create(newProduct))
+        assertThatThrownBy(() -> service.create(createCommand()))
                 .isInstanceOf(DuplicateProductNameException.class)
-                .hasMessageContaining(newProduct.name());
-        verify(products, never()).save(any());
+                .hasMessageContaining("Star-Dust Yarn Ball");
     }
 
     @Test
     void updateKeepsIdAndCreatedAtButReplacesOtherFields() {
         Product existing = product();
-        Product incoming = new Product(UUID.randomUUID(), "Cosmic Milk", "new description", gcr("7.50"),
-                99, FOOD, "new@cosmo-cats.market", Instant.parse("2030-01-01T00:00:00Z"));
         when(products.findById(existing.id())).thenReturn(Optional.of(existing));
         when(categories.existsById(FOOD)).thenReturn(true);
-        when(products.findByNameIgnoreCase("Cosmic Milk")).thenReturn(Optional.empty());
         when(products.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Product result = service.update(existing.id(), incoming);
+        Product result = service.update(existing.id(), updateCommand());
 
         ArgumentCaptor<Product> saved = ArgumentCaptor.forClass(Product.class);
         verify(products).save(saved.capture());
@@ -129,25 +161,11 @@ class ProductServiceTest {
     }
 
     @Test
-    void updateAllowsKeepingTheProductsOwnName() {
-        Product existing = product();
-        Product incoming = product(UUID.randomUUID(), existing.name());
-        when(products.findById(existing.id())).thenReturn(Optional.of(existing));
-        when(categories.existsById(TOYS)).thenReturn(true);
-        when(products.findByNameIgnoreCase(existing.name())).thenReturn(Optional.of(existing));
-        when(products.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        Product result = service.update(existing.id(), incoming);
-
-        assertThat(result.id()).isEqualTo(existing.id());
-    }
-
-    @Test
     void updateFailsWhenProductIsMissing() {
-        UUID id = UUID.randomUUID();
+        UUID id = UNKNOWN_ID;
         when(products.findById(id)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(id, product()))
+        assertThatThrownBy(() -> service.update(id, updateCommand()))
                 .isInstanceOf(ProductNotFoundException.class);
         verify(products, never()).save(any());
     }
@@ -155,32 +173,28 @@ class ProductServiceTest {
     @Test
     void updateFailsWhenCategoryDoesNotExist() {
         Product existing = product();
-        Product incoming = product();
         when(products.findById(existing.id())).thenReturn(Optional.of(existing));
-        when(categories.existsById(incoming.categoryId())).thenReturn(false);
+        when(categories.existsById(FOOD)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.update(existing.id(), incoming))
+        assertThatThrownBy(() -> service.update(existing.id(), updateCommand()))
                 .isInstanceOf(CategoryNotFoundException.class);
         verify(products, never()).save(any());
     }
 
     @Test
-    void updateFailsWhenNameBelongsToAnotherProduct() {
+    void updatePropagatesDuplicateNameFromRepository() {
         Product existing = product();
-        Product other = product(UUID.randomUUID(), "Comet Catnip");
-        Product incoming = product(UUID.randomUUID(), "Comet Catnip");
         when(products.findById(existing.id())).thenReturn(Optional.of(existing));
-        when(categories.existsById(incoming.categoryId())).thenReturn(true);
-        when(products.findByNameIgnoreCase("Comet Catnip")).thenReturn(Optional.of(other));
+        when(categories.existsById(FOOD)).thenReturn(true);
+        when(products.save(any(Product.class))).thenThrow(new DuplicateProductNameException("Cosmic Milk"));
 
-        assertThatThrownBy(() -> service.update(existing.id(), incoming))
+        assertThatThrownBy(() -> service.update(existing.id(), updateCommand()))
                 .isInstanceOf(DuplicateProductNameException.class);
-        verify(products, never()).save(any());
     }
 
     @Test
     void deleteRemovesExistingProduct() {
-        UUID id = UUID.randomUUID();
+        UUID id = UNKNOWN_ID;
         when(products.deleteById(id)).thenReturn(true);
 
         service.delete(id);
@@ -190,7 +204,7 @@ class ProductServiceTest {
 
     @Test
     void deleteFailsWhenProductIsMissing() {
-        UUID id = UUID.randomUUID();
+        UUID id = UNKNOWN_ID;
         when(products.deleteById(id)).thenReturn(false);
 
         assertThatThrownBy(() -> service.delete(id)).isInstanceOf(ProductNotFoundException.class);

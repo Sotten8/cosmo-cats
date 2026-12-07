@@ -15,7 +15,7 @@ class DeliveryEstimateMapperTest {
 
     @Test
     void mapsDeliveryEstimate() {
-        DeliveryEstimateResponse dto = mapper.toDto(new DeliveryEstimate("Mars", 7, gcr("42.50")));
+        DeliveryEstimateResponse dto = mapper.toDeliveryEstimateDto(new DeliveryEstimate("Mars", 7, gcr("42.50")));
 
         assertThat(dto.destination()).isEqualTo("Mars");
         assertThat(dto.etaDays()).isEqualTo(7);

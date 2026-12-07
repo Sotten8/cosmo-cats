@@ -6,9 +6,9 @@ import com.cosmocats.marketplace.domain.model.Product;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.UUID;
-
 import static com.cosmocats.marketplace.support.TestData.FOOD;
+import static com.cosmocats.marketplace.support.TestData.OTHER_PRODUCT_ID;
+import static com.cosmocats.marketplace.support.TestData.UNKNOWN_ID;
 import static com.cosmocats.marketplace.support.TestData.product;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,13 +63,7 @@ class InMemoryProductRepositoryTest {
 
     @Test
     void findByIdReturnsEmptyForUnknownId() {
-        assertThat(repository.findById(UUID.randomUUID())).isEmpty();
-    }
-
-    @Test
-    void findsByNameIgnoringCase() {
-        assertThat(repository.findByNameIgnoreCase("cOsMiC mIlK 1l")).isPresent();
-        assertThat(repository.findByNameIgnoreCase("Nothing here")).isEmpty();
+        assertThat(repository.findById(UNKNOWN_ID)).isEmpty();
     }
 
     @Test
@@ -86,9 +80,32 @@ class InMemoryProductRepositoryTest {
 
     @Test
     void rejectsDuplicateNameOfAnotherProductCaseInsensitively() {
-        Product duplicate = product(UUID.randomUUID(), "COSMIC MILK 1L");
+        Product duplicate = product(OTHER_PRODUCT_ID, "COSMIC MILK 1L");
 
         assertThatThrownBy(() -> repository.save(duplicate)).isInstanceOf(DuplicateProductNameException.class);
+    }
+
+    @Test
+    void savingProductAllowsItsOwnNameInAnotherLetterCase() {
+        Product original = repository.save(product());
+        Product renamed = new Product(original.id(), original.name().toUpperCase(), original.description(),
+                original.price(), original.stock(), original.categoryId(), original.sellerEmail(),
+                original.createdAt());
+
+        repository.save(renamed);
+
+        assertThat(repository.findById(original.id())).contains(renamed);
+    }
+
+    @Test
+    void rejectsRenamingProductToAnotherProductsName() {
+        Product original = repository.save(product());
+        Product renamed = new Product(original.id(), "cosmic milk 1l", original.description(),
+                original.price(), original.stock(), original.categoryId(), original.sellerEmail(),
+                original.createdAt());
+
+        assertThatThrownBy(() -> repository.save(renamed)).isInstanceOf(DuplicateProductNameException.class);
+        assertThat(repository.findById(original.id())).contains(original);
     }
 
     @Test
@@ -101,6 +118,6 @@ class InMemoryProductRepositoryTest {
 
     @Test
     void deleteReturnsFalseForUnknownId() {
-        assertThat(repository.deleteById(UUID.randomUUID())).isFalse();
+        assertThat(repository.deleteById(UNKNOWN_ID)).isFalse();
     }
 }
