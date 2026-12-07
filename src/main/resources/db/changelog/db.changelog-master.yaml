@@ -5,3 +5,4 @@ databaseChangeLog:
   - include: { file: db/changelog/changes/004-index-product-name.yaml }
   - include: { file: db/changelog/changes/005-seed-categories.yaml }
   - include: { file: db/changelog/changes/006-case-insensitive-unique-names.yaml }
+  - include: { file: db/changelog/changes/007-sequence-increment-50.yaml }

@@ -23,7 +23,7 @@ public class ProductEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "product_seq")
-    @SequenceGenerator(name = "product_seq", sequenceName = "product_id_seq", allocationSize = 1)
+    @SequenceGenerator(name = "product_seq", sequenceName = "product_id_seq", allocationSize = 50)
     private Long id;
 
     @Column(name = "public_id", nullable = false, updatable = false, unique = true)

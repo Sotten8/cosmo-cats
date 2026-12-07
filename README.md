@@ -102,5 +102,7 @@ lives only in `category`. `unit_price` is the price at the moment of purchase, s
 change old orders. The order total is not stored, it is calculated from the items.
 
 - Ids come from database sequences. The API uses UUIDs, so internal ids are not exposed.
+  Sequences step by 50 and Hibernate takes 50 ids per call (`allocationSize = 50`), so ids can have gaps.
+- Listing orders loads items and their products in batches (`@BatchSize` on `OrderEntity.items` and `ProductEntity`).
 - `OrderService.placeOrder` is one transaction: if one product is out of stock, nothing is saved.
 - The "most bought products" report is a JPQL query with a projection. It counts only paid, shipped and delivered orders.
