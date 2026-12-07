@@ -31,11 +31,11 @@ Dependencies point only inwards: `web -> application -> domain`; `infrastructure
     |  |- repository     ports: ProductRepository, CategoryRepository, OrderRepository
     |  `- common         PageResult
     |- application       use cases
-    |  |- product        ProductService
+    |  |- product        ProductService (+ ProductServiceImpl)
     |  |- category       CategoryService
     |  |- order          OrderService (placing an order)
     |  |- report         ReportService (most bought products)
-    |  |- delivery       DeliveryEstimateService, DeliveryEstimator (port), DeliveryEstimate
+    |  |- delivery       DeliveryEstimateService (+ DeliveryEstimateServiceImpl), DeliveryEstimator (port), DeliveryEstimate
     |  `- exception      DeliveryServiceException, DeliveryTimeoutException
     |- infrastructure    adapters to the outside world
     |  |- persistence    JPA adapters (Jpa*Repository), entities, Spring Data interfaces, projections
@@ -60,13 +60,13 @@ Prices are `price` + `currency` (3-letter code, the marketplace uses `GCR` - Gal
 
 ## Errors
 Every error is `application/problem+json`. Validation errors carry `errors[]` with `field`, a stable `code`
-(`NotBlank`, `Size`, `DecimalMax`, `CosmicWordCheck`, `TypeMismatch`, `UnknownField`, `CategoryNotFound`, ...)
+(`NotBlank`, `Size`, `DecimalMax`, `CosmicWordCheck`, `TypeMismatch`, `UnknownField`, ...)
 and a human-readable `message`.
 
 | Situation                                    | Status |
 |----------------------------------------------|--------|
-| Invalid body / parameters, unknown category  | 400    |
-| Product not found                            | 404    |
+| Invalid body / parameters                    | 400    |
+| Product or category not found                | 404    |
 | Product name already taken in its category   | 409    |
 | Delivery service answered with an error      | 502    |
 | Delivery service timed out                   | 504    |

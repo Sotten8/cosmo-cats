@@ -54,7 +54,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final List<String> CODE_PRIORITY = List.of("NotNull", "NotBlank", "NotEmpty");
 
-    @ExceptionHandler({ProductNotFoundException.class, OrderNotFoundException.class})
+    @ExceptionHandler({ProductNotFoundException.class, CategoryNotFoundException.class,
+            OrderNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, "not-found", "Resource not found",
                 ex.getMessage(), request.getRequestURI());
@@ -65,13 +66,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleConflict(RuntimeException ex, HttpServletRequest request) {
         return problem(HttpStatus.CONFLICT, "conflict", "Conflict",
                 ex.getMessage(), request.getRequestURI());
-    }
-
-    @ExceptionHandler(CategoryNotFoundException.class)
-    public ProblemDetail handleCategoryNotFound(CategoryNotFoundException ex, HttpServletRequest request) {
-        FieldViolation violation = new FieldViolation("categoryId", "CategoryNotFound",
-                "category '" + ex.categoryId() + "' does not exist");
-        return validationProblem(List.of(violation), request.getRequestURI());
     }
 
     @ExceptionHandler(DeliveryTimeoutException.class)

@@ -11,5 +11,5 @@ public interface DeliveryEstimateMapper {
 
     @Mapping(target = "cost", source = "cost.amount")
     @Mapping(target = "currency", source = "cost.currency")
-    DeliveryEstimateResponse toDto(DeliveryEstimate estimate);
+    DeliveryEstimateResponse toDeliveryEstimateDto(DeliveryEstimate estimate);
 }

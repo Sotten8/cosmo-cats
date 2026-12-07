@@ -1,5 +1,7 @@
 package com.cosmocats.marketplace.web.mapper;
 
+import com.cosmocats.marketplace.application.product.CreateProductCommand;
+import com.cosmocats.marketplace.application.product.UpdateProductCommand;
 import com.cosmocats.marketplace.domain.common.PageResult;
 import com.cosmocats.marketplace.domain.model.Product;
 import com.cosmocats.marketplace.web.dto.request.CreateProductRequest;
@@ -9,7 +11,6 @@ import com.cosmocats.marketplace.web.dto.response.ProductResponse;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 
 import static com.cosmocats.marketplace.support.TestData.TOYS;
@@ -25,7 +26,7 @@ class ProductMapperTest {
     void mapsProductToResponseFlatteningMoney() {
         Product product = product();
 
-        ProductResponse dto = mapper.toDto(product);
+        ProductResponse dto = mapper.toProductDto(product);
 
         assertThat(dto.id()).isEqualTo(product.id());
         assertThat(dto.name()).isEqualTo(product.name());
@@ -38,41 +39,31 @@ class ProductMapperTest {
     }
 
     @Test
-    void mapsCreateRequest() {
+    void mapsCreateRequestToCommand() {
         CreateProductRequest request = new CreateProductRequest("  Star Yarn  ", "desc",
                 new BigDecimal("5"), "GCR", 3, TOYS, "a@b.com");
-        Instant before = Instant.now();
 
-        Product product = mapper.toDomain(request);
+        CreateProductCommand command = mapper.toCreateProductCommand(request);
 
-        assertThat(product.id()).isNotNull();
-        assertThat(product.name()).isEqualTo("Star Yarn");
-        assertThat(product.price()).isEqualTo(gcr("5.00"));
-        assertThat(product.stock()).isEqualTo(3);
-        assertThat(product.categoryId()).isEqualTo(TOYS);
-        assertThat(product.sellerEmail()).isEqualTo("a@b.com");
-        assertThat(product.createdAt()).isBetween(before, Instant.now());
+        assertThat(command.name()).isEqualTo("Star Yarn");
+        assertThat(command.description()).isEqualTo("desc");
+        assertThat(command.price()).isEqualTo(gcr("5.00"));
+        assertThat(command.stock()).isEqualTo(3);
+        assertThat(command.categoryId()).isEqualTo(TOYS);
+        assertThat(command.sellerEmail()).isEqualTo("a@b.com");
     }
 
     @Test
-    void generatesDifferentIdsForEachMapping() {
-        CreateProductRequest request = new CreateProductRequest("Star", null,
-                BigDecimal.ONE, "GCR", 1, TOYS, null);
-
-        assertThat(mapper.toDomain(request).id()).isNotEqualTo(mapper.toDomain(request).id());
-    }
-
-    @Test
-    void mapsUpdateRequestToDomain() {
+    void mapsUpdateRequestToCommand() {
         UpdateProductRequest request = new UpdateProductRequest(" Comet Catnip ", null,
                 new BigDecimal("12.00"), "GCR", 0, TOYS, null);
 
-        Product product = mapper.toDomain(request);
+        UpdateProductCommand command = mapper.toUpdateProductCommand(request);
 
-        assertThat(product.name()).isEqualTo("Comet Catnip");
-        assertThat(product.price()).isEqualTo(gcr("12.00"));
-        assertThat(product.stock()).isZero();
-        assertThat(product.description()).isNull();
+        assertThat(command.name()).isEqualTo("Comet Catnip");
+        assertThat(command.price()).isEqualTo(gcr("12.00"));
+        assertThat(command.stock()).isZero();
+        assertThat(command.description()).isNull();
     }
 
     @Test

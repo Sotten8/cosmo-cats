@@ -1,6 +1,8 @@
 package com.cosmocats.marketplace.web.controller;
 
+import com.cosmocats.marketplace.application.product.CreateProductCommand;
 import com.cosmocats.marketplace.application.product.ProductService;
+import com.cosmocats.marketplace.application.product.UpdateProductCommand;
 import com.cosmocats.marketplace.domain.common.PageResult;
 import com.cosmocats.marketplace.domain.exception.CategoryNotFoundException;
 import com.cosmocats.marketplace.domain.exception.DuplicateProductNameException;
@@ -231,37 +233,35 @@ class ProductControllerTest {
 
         @Test
         void createsProductAndReturns201WithLocation() throws Exception {
-            when(productService.create(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(productService.create(any(CreateProductCommand.class)))
+                    .thenAnswer(inv -> product(ID, ((CreateProductCommand) inv.getArgument(0)).name()));
 
             ResultActions result = send(HttpMethod.POST, validBody());
 
             result.andExpect(status().isCreated())
-                    .andExpect(header().string("Location", containsString(BASE + "/")))
-                    .andExpect(jsonPath("$.id").isNotEmpty())
+                    .andExpect(header().string("Location", endsWith(BASE + "/" + ID)))
+                    .andExpect(jsonPath("$.id").value(ID.toString()))
                     .andExpect(jsonPath("$.name").value("Star-Dust Yarn Ball"))
                     .andExpect(jsonPath("$.price").value(19.99))
                     .andExpect(jsonPath("$.currency").value("GCR"))
                     .andExpect(jsonPath("$.stock").value(10))
                     .andExpect(jsonPath("$.categoryId").value(TOYS.toString()));
-            String id = objectMapper.readTree(result.andReturn().getResponse().getContentAsString())
-                    .get("id").asText();
-            result.andExpect(header().string("Location", endsWith(BASE + "/" + id)));
         }
 
         @Test
         void trimsNameBeforeHandingItToTheService() throws Exception {
-            when(productService.create(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(productService.create(any(CreateProductCommand.class))).thenReturn(product(ID, "Star Yarn"));
 
             send(HttpMethod.POST, validBodyWith("name", "  Star Yarn  ")).andExpect(status().isCreated());
 
-            ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+            ArgumentCaptor<CreateProductCommand> captor = ArgumentCaptor.forClass(CreateProductCommand.class);
             verify(productService).create(captor.capture());
             assertThat(captor.getValue().name()).isEqualTo("Star Yarn");
         }
 
         @Test
         void acceptsMinimalBodyWithoutOptionalFields() throws Exception {
-            when(productService.create(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(productService.create(any(CreateProductCommand.class))).thenReturn(product(ID, "Star-Dust Yarn Ball"));
             Map<String, Object> body = validBody();
             body.remove("description");
             body.remove("sellerEmail");
@@ -271,7 +271,7 @@ class ProductControllerTest {
 
         @Test
         void acceptsBoundaryValues() throws Exception {
-            when(productService.create(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(productService.create(any(CreateProductCommand.class))).thenReturn(product(ID, "Star-Dust Yarn Ball"));
             Map<String, Object> body = validBody();
             body.put("name", "star " + "a".repeat(95));
             body.put("price", new BigDecimal("1000000.00"));
@@ -283,21 +283,26 @@ class ProductControllerTest {
 
         @Test
         void returns409WhenNameIsAlreadyTaken() throws Exception {
-            when(productService.create(any(Product.class))).thenThrow(new DuplicateProductNameException("Star"));
+            when(productService.create(any(CreateProductCommand.class)))
+                    .thenThrow(new DuplicateProductNameException("Star"));
 
             assertProblem(send(HttpMethod.POST, validBody()), 409, "conflict");
         }
 
         @Test
-        void returns400WhenCategoryDoesNotExist() throws Exception {
-            when(productService.create(any(Product.class))).thenThrow(new CategoryNotFoundException(TOYS));
+        void returns404WhenCategoryDoesNotExist() throws Exception {
+            when(productService.create(any(CreateProductCommand.class)))
+                    .thenThrow(new CategoryNotFoundException(TOYS));
 
-            assertViolation(send(HttpMethod.POST, validBody()), "categoryId", "CategoryNotFound");
+            ResultActions result = send(HttpMethod.POST, validBody());
+
+            assertProblem(result, 404, "not-found");
+            result.andExpect(jsonPath("$.detail").value(containsString(TOYS.toString())));
         }
 
         @Test
         void returns500ProblemForUnexpectedErrors() throws Exception {
-            when(productService.create(any(Product.class))).thenThrow(new IllegalStateException("boom"));
+            when(productService.create(any(CreateProductCommand.class))).thenThrow(new IllegalStateException("boom"));
 
             ResultActions result = send(HttpMethod.POST, validBody());
 
@@ -313,8 +318,8 @@ class ProductControllerTest {
 
         @Test
         void updatesProduct() throws Exception {
-            when(productService.update(eq(ID), any(Product.class)))
-                    .thenAnswer(inv -> product(ID, ((Product) inv.getArgument(1)).name()));
+            when(productService.update(eq(ID), any(UpdateProductCommand.class)))
+                    .thenAnswer(inv -> product(ID, ((UpdateProductCommand) inv.getArgument(1)).name()));
 
             send(HttpMethod.PUT, validBodyWith("name", "Comet Catnip"))
                     .andExpect(status().isOk())
@@ -324,17 +329,29 @@ class ProductControllerTest {
 
         @Test
         void returns404WhenProductDoesNotExist() throws Exception {
-            when(productService.update(eq(ID), any(Product.class))).thenThrow(new ProductNotFoundException(ID));
+            when(productService.update(eq(ID), any(UpdateProductCommand.class)))
+                    .thenThrow(new ProductNotFoundException(ID));
 
             assertProblem(send(HttpMethod.PUT, validBody()), 404, "not-found");
         }
 
         @Test
         void returns409WhenNameIsAlreadyTaken() throws Exception {
-            when(productService.update(eq(ID), any(Product.class)))
+            when(productService.update(eq(ID), any(UpdateProductCommand.class)))
                     .thenThrow(new DuplicateProductNameException("Star"));
 
             assertProblem(send(HttpMethod.PUT, validBody()), 409, "conflict");
+        }
+
+        @Test
+        void returns404WhenCategoryDoesNotExist() throws Exception {
+            when(productService.update(eq(ID), any(UpdateProductCommand.class)))
+                    .thenThrow(new CategoryNotFoundException(TOYS));
+
+            ResultActions result = send(HttpMethod.PUT, validBody());
+
+            assertProblem(result, 404, "not-found");
+            result.andExpect(jsonPath("$.detail").value(containsString(TOYS.toString())));
         }
 
         @Test

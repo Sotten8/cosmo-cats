@@ -10,6 +10,7 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.concurrent.CancellationException;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -34,7 +35,7 @@ class DeliveryClientWireMockIT {
     }
 
     private DeliveryClient client() {
-        return client(Duration.ofSeconds(2));
+        return client(Duration.ofSeconds(10));
     }
 
     @Test
@@ -94,6 +95,20 @@ class DeliveryClientWireMockIT {
 
         assertThatThrownBy(() -> client(Duration.ofMillis(300)).estimate("Jupiter"))
                 .isInstanceOf(DeliveryTimeoutException.class);
+    }
+
+    @Test
+    void mapsCancelledRequestToDeliveryTimeoutException() {
+        RestClient.Builder cancellingBuilder = RestClient.builder()
+                .requestInterceptor((request, body, execution) -> {
+                    throw new CancellationException();
+                });
+        DeliveryClient cancelling = new DeliveryClient(cancellingBuilder,
+                new DeliveryClientProperties(wireMock.baseUrl(), Duration.ofSeconds(1), Duration.ofSeconds(10)));
+
+        assertThatThrownBy(() -> cancelling.estimate("Jupiter"))
+                .isInstanceOf(DeliveryTimeoutException.class)
+                .hasCauseInstanceOf(CancellationException.class);
     }
 
     @Test

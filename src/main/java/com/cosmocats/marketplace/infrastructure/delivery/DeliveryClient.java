@@ -15,6 +15,7 @@ import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.util.Locale;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeoutException;
 
 @Component
@@ -45,7 +46,7 @@ public class DeliveryClient implements DeliveryEstimator {
                             .build(destination))
                     .retrieve()
                     .body(DeliveryServiceResponse.class);
-        } catch (RestClientException ex) {
+        } catch (RestClientException | CancellationException ex) {
             if (isTimeout(ex)) {
                 throw new DeliveryTimeoutException("Delivery service timed out", ex);
             }
@@ -70,7 +71,8 @@ public class DeliveryClient implements DeliveryEstimator {
         for (Throwable t = error; t != null; t = t.getCause()) {
             if (t instanceof SocketTimeoutException
                     || t instanceof HttpTimeoutException
-                    || t instanceof TimeoutException) {
+                    || t instanceof TimeoutException
+                    || t instanceof CancellationException) {
                 return true;
             }
             if (t instanceof IOException && t.getMessage() != null

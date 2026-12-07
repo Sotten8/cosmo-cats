@@ -1,6 +1,7 @@
 package com.cosmocats.marketplace.domain.repository;
 
 import com.cosmocats.marketplace.domain.common.PageResult;
+import com.cosmocats.marketplace.domain.exception.DuplicateProductNameException;
 import com.cosmocats.marketplace.domain.model.Product;
 import com.cosmocats.marketplace.domain.model.ProductSummary;
 
@@ -21,7 +22,7 @@ public interface ProductRepository {
 
     List<ProductSummary> findSummariesInCategoryUpToPrice(UUID categoryId, BigDecimal maxPrice);
 
-    Product save(Product product);
+    Product save(Product product) throws DuplicateProductNameException;
 
     boolean deleteById(UUID id);
 }
