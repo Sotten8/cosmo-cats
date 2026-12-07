@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-sequence-increment-50
+      author: stanislav
+      changes:
+        - alterSequence: { sequenceName: category_id_seq,   incrementBy: 50 }
+        - alterSequence: { sequenceName: product_id_seq,    incrementBy: 50 }
+        - alterSequence: { sequenceName: orders_id_seq,     incrementBy: 50 }
+        - alterSequence: { sequenceName: order_item_id_seq, incrementBy: 50 }
+      rollback:
+        - alterSequence: { sequenceName: category_id_seq,   incrementBy: 1 }
+        - alterSequence: { sequenceName: product_id_seq,    incrementBy: 1 }
+        - alterSequence: { sequenceName: orders_id_seq,     incrementBy: 1 }
+        - alterSequence: { sequenceName: order_item_id_seq, incrementBy: 1 }

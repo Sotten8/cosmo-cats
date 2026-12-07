@@ -7,11 +7,13 @@ import com.cosmocats.marketplace.domain.model.Product;
 import com.cosmocats.marketplace.domain.repository.CategoryRepository;
 import com.cosmocats.marketplace.domain.repository.ProductRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository products;
@@ -25,11 +27,13 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResult<Product> findAll(int page, int size) {
         return products.findAll(page, size);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Product findById(UUID id) {
         return products.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
     }
