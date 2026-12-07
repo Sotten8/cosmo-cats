@@ -17,6 +17,8 @@ import java.util.UUID;
 @Repository
 public class JpaCategoryRepository implements CategoryRepository {
 
+    private static final String UNIQUE_NAME = "uq_category_name";
+
     private final CategoryJpaRepository jpa;
 
     public JpaCategoryRepository(CategoryJpaRepository jpa) {
@@ -34,11 +36,6 @@ public class JpaCategoryRepository implements CategoryRepository {
     }
 
     @Override
-    public Optional<Category> findByNameIgnoreCase(String name) {
-        return jpa.findFirstByNameIgnoreCase(name).map(EntityMapper::toDomain);
-    }
-
-    @Override
     public List<Category> findAll() {
         return jpa.findAll(Sort.by("name")).stream().map(EntityMapper::toDomain).toList();
     }
@@ -51,7 +48,10 @@ public class JpaCategoryRepository implements CategoryRepository {
         try {
             return EntityMapper.toDomain(jpa.saveAndFlush(entity));
         } catch (DataIntegrityViolationException ex) {
-            throw new DuplicateCategoryNameException(category.name());
+            if (ConstraintViolations.isViolationOf(ex, UNIQUE_NAME)) {
+                throw new DuplicateCategoryNameException(category.name());
+            }
+            throw ex;
         }
     }
 

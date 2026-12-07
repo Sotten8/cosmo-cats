@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-case-insensitive-unique-names
+      author: stanislav
+      changes:
+        - dropUniqueConstraint:
+            tableName: product
+            constraintName: uq_product_name_per_category
+        - sql:
+            sql: create unique index uq_product_name_per_category on product (category_id, lower(product_name))
+        - dropUniqueConstraint:
+            tableName: category
+            constraintName: uq_category_name
+        - sql:
+            sql: create unique index uq_category_name on category (lower(name))
+      rollback:
+        - sql:
+            sql: drop index uq_product_name_per_category
+        - addUniqueConstraint:
+            tableName: product
+            columnNames: "category_id, product_name"
+            constraintName: uq_product_name_per_category
+        - sql:
+            sql: drop index uq_category_name
+        - addUniqueConstraint:
+            tableName: category
+            columnNames: name
+            constraintName: uq_category_name

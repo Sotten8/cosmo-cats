@@ -32,9 +32,9 @@ Dependencies point only inwards: `web -> application -> domain`; `infrastructure
     |  `- common         PageResult
     |- application       use cases
     |  |- product        ProductService (+ ProductServiceImpl)
-    |  |- category       CategoryService
-    |  |- order          OrderService (placing an order)
-    |  |- report         ReportService (most bought products)
+    |  |- category       CategoryService (+ CategoryServiceImpl)
+    |  |- order          OrderService (+ OrderServiceImpl, placing an order)
+    |  |- report         ReportService (+ ReportServiceImpl, most bought products)
     |  |- delivery       DeliveryEstimateService (+ DeliveryEstimateServiceImpl), DeliveryEstimator (port), DeliveryEstimate
     |  `- exception      DeliveryServiceException, DeliveryTimeoutException
     |- infrastructure    adapters to the outside world
@@ -92,8 +92,8 @@ Tests use a real PostgreSQL in Docker (Testcontainers), so Docker must be runnin
 ### Tables
     category 1 --- N product N --- 1 order_item N --- 1 orders
 
-- `category` - the name is unique.
-- `product` - belongs to a category; the name is unique inside its category; there is an index on the name.
+- `category` - the name is unique, ignoring case.
+- `product` - belongs to a category; the name is unique inside its category, ignoring case; there is an index on the name.
 - `orders` - `order_number` is unique and is used to find an order (Natural ID).
 - `order_item` - one product in one order, with `quantity` and `unit_price`.
 

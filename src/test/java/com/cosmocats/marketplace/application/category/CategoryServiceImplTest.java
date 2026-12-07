@@ -17,17 +17,16 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class CategoryServiceTest {
+class CategoryServiceImplTest {
 
     @Mock
     private CategoryRepository categories;
     @InjectMocks
-    private CategoryService service;
+    private CategoryServiceImpl service;
 
     @Test
     void findAllDelegates() {
@@ -47,7 +46,6 @@ class CategoryServiceTest {
 
     @Test
     void createStripsNameAndSaves() {
-        when(categories.findByNameIgnoreCase("Beds")).thenReturn(Optional.empty());
         when(categories.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Category created = service.create("  Beds ");
@@ -58,18 +56,15 @@ class CategoryServiceTest {
 
     @Test
     void createFailsWhenNameIsTaken() {
-        when(categories.findByNameIgnoreCase("Toys"))
-                .thenReturn(Optional.of(new Category(UUID.randomUUID(), "toys")));
+        when(categories.save(any(Category.class))).thenThrow(new DuplicateCategoryNameException("Toys"));
 
         assertThatThrownBy(() -> service.create("Toys")).isInstanceOf(DuplicateCategoryNameException.class);
-        verify(categories, never()).save(any());
     }
 
     @Test
     void renameKeepsIdAndAllowsOwnName() {
         Category existing = new Category(UUID.randomUUID(), "Toys");
         when(categories.findById(existing.id())).thenReturn(Optional.of(existing));
-        when(categories.findByNameIgnoreCase("TOYS")).thenReturn(Optional.of(existing));
         when(categories.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Category renamed = service.rename(existing.id(), "TOYS");
@@ -82,8 +77,7 @@ class CategoryServiceTest {
     void renameFailsWhenNameBelongsToAnotherCategory() {
         Category existing = new Category(UUID.randomUUID(), "Toys");
         when(categories.findById(existing.id())).thenReturn(Optional.of(existing));
-        when(categories.findByNameIgnoreCase("Food"))
-                .thenReturn(Optional.of(new Category(UUID.randomUUID(), "Food")));
+        when(categories.save(any(Category.class))).thenThrow(new DuplicateCategoryNameException("Food"));
 
         assertThatThrownBy(() -> service.rename(existing.id(), "Food"))
                 .isInstanceOf(DuplicateCategoryNameException.class);

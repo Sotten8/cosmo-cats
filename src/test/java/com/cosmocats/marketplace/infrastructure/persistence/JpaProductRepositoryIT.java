@@ -140,11 +140,11 @@ class JpaProductRepositoryIT extends AbstractPostgresTest {
     }
 
     @Test
-    void findsByCategoryAndNameIgnoringCase() {
-        Product saved = DbTestData.product(products, toys.id(), "Mixed Case", "1.00", 1);
+    void sameNameInOtherCaseViolatesUniqueConstraint() {
+        DbTestData.product(products, toys.id(), "Mixed Case", "1.00", 1);
 
-        assertThat(products.findByCategoryIdAndNameIgnoreCase(toys.id(), "MIXED case")).contains(saved);
-        assertThat(products.findByCategoryIdAndNameIgnoreCase(food.id(), "MIXED case")).isEmpty();
+        assertThatThrownBy(() -> DbTestData.product(products, toys.id(), "MIXED case", "2.00", 1))
+                .isInstanceOf(DuplicateProductNameException.class);
     }
 
     @Test

@@ -8,14 +8,16 @@ import com.cosmocats.marketplace.domain.model.OrderStatus;
 import com.cosmocats.marketplace.domain.model.Product;
 import com.cosmocats.marketplace.domain.repository.OrderRepository;
 import com.cosmocats.marketplace.domain.repository.ProductRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,14 +32,20 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class OrderServiceTest {
+class OrderServiceImplTest {
+
+    private static final Instant NOW = Instant.parse("2026-02-01T12:00:00Z");
 
     @Mock
     private OrderRepository orders;
     @Mock
     private ProductRepository products;
-    @InjectMocks
-    private OrderService service;
+    private OrderServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        service = new OrderServiceImpl(orders, products, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
 
     @Test
     void placeOrderDecreasesStockAndSavesNewOrderWithPriceSnapshot() {
@@ -51,6 +59,7 @@ class OrderServiceTest {
         verify(products).save(savedProduct.capture());
         assertThat(savedProduct.getValue().stock()).isEqualTo(6);
         assertThat(order.status()).isEqualTo(OrderStatus.NEW);
+        assertThat(order.createdAt()).isEqualTo(NOW);
         assertThat(order.items()).singleElement().satisfies(item -> {
             assertThat(item.unitPrice()).isEqualTo(gcr("19.99"));
             assertThat(item.quantity()).isEqualTo(4);

@@ -21,14 +21,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class ReportServiceTest {
+class ReportServiceImplTest {
 
     @Mock
     private OrderRepository orders;
     @Mock
     private ProductRepository products;
     @InjectMocks
-    private ReportService service;
+    private ReportServiceImpl service;
 
     @Test
     void topSellingProductsAsksForPurchasedStatusesOnly() {

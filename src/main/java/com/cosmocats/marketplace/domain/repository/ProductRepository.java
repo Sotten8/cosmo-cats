@@ -18,8 +18,6 @@ public interface ProductRepository {
 
     Optional<Product> findByIdForUpdate(UUID id);
 
-    Optional<Product> findByCategoryIdAndNameIgnoreCase(UUID categoryId, String name);
-
     List<ProductSummary> findSummariesInCategoryUpToPrice(UUID categoryId, BigDecimal maxPrice);
 
     Product save(Product product) throws DuplicateProductNameException;

@@ -35,7 +35,6 @@ class JpaCategoryRepositoryIT extends AbstractPostgresTest {
 
         assertThat(categories.findById(saved.id())).contains(saved);
         assertThat(categories.existsById(saved.id())).isTrue();
-        assertThat(categories.findByNameIgnoreCase("cosmic BEDS")).contains(saved);
         assertThat(categories.findAll()).contains(saved);
     }
 
@@ -70,6 +69,14 @@ class JpaCategoryRepositoryIT extends AbstractPostgresTest {
         categories.save(new Category(UUID.randomUUID(), "Unique Name"));
 
         assertThatThrownBy(() -> categories.save(new Category(UUID.randomUUID(), "Unique Name")))
+                .isInstanceOf(DuplicateCategoryNameException.class);
+    }
+
+    @Test
+    void duplicateNameInOtherCaseViolatesUniqueConstraint() {
+        categories.save(new Category(UUID.randomUUID(), "Case Name"));
+
+        assertThatThrownBy(() -> categories.save(new Category(UUID.randomUUID(), "CASE name")))
                 .isInstanceOf(DuplicateCategoryNameException.class);
     }
 

@@ -26,6 +26,7 @@ import java.util.UUID;
 public class JpaProductRepository implements ProductRepository {
 
     private static final Sort PAGE_ORDER = Sort.by("createdAt", "productName", "publicId");
+    private static final String UNIQUE_NAME = "uq_product_name_per_category";
 
     private final ProductJpaRepository products;
     private final CategoryJpaRepository categories;
@@ -54,12 +55,6 @@ public class JpaProductRepository implements ProductRepository {
     }
 
     @Override
-    public Optional<Product> findByCategoryIdAndNameIgnoreCase(UUID categoryId, String name) {
-        return products.findFirstByCategoryPublicIdAndProductNameIgnoreCase(categoryId, name)
-                .map(EntityMapper::toDomain);
-    }
-
-    @Override
     public List<ProductSummary> findSummariesInCategoryUpToPrice(UUID categoryId, BigDecimal maxPrice) {
         return products.findByCategoryPublicIdAndPriceLessThanEqualOrderByPriceAsc(categoryId, maxPrice).stream()
                 .map(row -> new ProductSummary(row.getPublicId(), row.getProductName(), row.getPrice()))
@@ -82,7 +77,10 @@ public class JpaProductRepository implements ProductRepository {
         try {
             return EntityMapper.toDomain(products.saveAndFlush(entity));
         } catch (DataIntegrityViolationException ex) {
-            throw new DuplicateProductNameException(product.name());
+            if (ConstraintViolations.isViolationOf(ex, UNIQUE_NAME)) {
+                throw new DuplicateProductNameException(product.name());
+            }
+            throw ex;
         }
     }
 

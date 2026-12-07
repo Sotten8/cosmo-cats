@@ -11,6 +11,4 @@ public interface CategoryJpaRepository extends JpaRepository<CategoryEntity, Lon
     Optional<CategoryEntity> findByPublicId(UUID publicId);
 
     boolean existsByPublicId(UUID publicId);
-
-    Optional<CategoryEntity> findFirstByNameIgnoreCase(String name);
 }

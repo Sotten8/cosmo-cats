@@ -12,8 +12,6 @@ public interface CategoryRepository {
 
     Optional<Category> findById(UUID id);
 
-    Optional<Category> findByNameIgnoreCase(String name);
-
     List<Category> findAll();
 
     Category save(Category category);

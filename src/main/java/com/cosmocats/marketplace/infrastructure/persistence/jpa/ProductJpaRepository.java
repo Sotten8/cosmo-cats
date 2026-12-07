@@ -25,9 +25,6 @@ public interface ProductJpaRepository extends JpaRepository<ProductEntity, Long>
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ProductEntity> findWithLockByPublicId(UUID publicId);
 
-    @EntityGraph(attributePaths = "category")
-    Optional<ProductEntity> findFirstByCategoryPublicIdAndProductNameIgnoreCase(UUID categoryPublicId, String productName);
-
     List<ProductSummaryProjection> findByCategoryPublicIdAndPriceLessThanEqualOrderByPriceAsc(
             UUID categoryPublicId, BigDecimal maxPrice);
 }
