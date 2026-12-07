@@ -49,7 +49,6 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-    private static final String ERROR_BASE = "https://cosmo-cats.market/errors/";
     private static final URI ABOUT_BLANK = URI.create("about:blank");
 
     private static final List<String> CODE_PRIORITY = List.of("NotNull", "NotBlank", "NotEmpty");
@@ -57,21 +56,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({ProductNotFoundException.class, CategoryNotFoundException.class,
             OrderNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex, HttpServletRequest request) {
-        return problem(HttpStatus.NOT_FOUND, "not-found", "Resource not found",
+        return ProblemDetails.create(HttpStatus.NOT_FOUND, "not-found", "Resource not found",
                 ex.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler({DuplicateProductNameException.class, DuplicateCategoryNameException.class,
             InsufficientStockException.class, ResourceInUseException.class})
     public ProblemDetail handleConflict(RuntimeException ex, HttpServletRequest request) {
-        return problem(HttpStatus.CONFLICT, "conflict", "Conflict",
+        return ProblemDetails.create(HttpStatus.CONFLICT, "conflict", "Conflict",
                 ex.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(DeliveryTimeoutException.class)
     public ProblemDetail handleDeliveryTimeout(DeliveryTimeoutException ex, HttpServletRequest request) {
         log.warn("Delivery service timed out on {}", request.getRequestURI(), ex);
-        return problem(HttpStatus.GATEWAY_TIMEOUT, "gateway-timeout", "Upstream service timed out",
+        return ProblemDetails.create(HttpStatus.GATEWAY_TIMEOUT, "gateway-timeout", "Upstream service timed out",
                 "The delivery service did not respond in time. Please try again later.",
                 request.getRequestURI());
     }
@@ -79,7 +78,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DeliveryServiceException.class)
     public ProblemDetail handleDeliveryFailure(DeliveryServiceException ex, HttpServletRequest request) {
         log.warn("Delivery service call failed on {}", request.getRequestURI(), ex);
-        return problem(HttpStatus.BAD_GATEWAY, "bad-gateway", "Upstream service failed",
+        return ProblemDetails.create(HttpStatus.BAD_GATEWAY, "bad-gateway", "Upstream service failed",
                 "The delivery service is currently unavailable. Please try again later.",
                 request.getRequestURI());
     }
@@ -87,7 +86,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unexpected error on {}", request.getRequestURI(), ex);
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "internal", "Internal server error",
+        return ProblemDetails.create(HttpStatus.INTERNAL_SERVER_ERROR, "internal", "Internal server error",
                 "An unexpected error occurred. Please try again later.", request.getRequestURI());
     }
 
@@ -129,7 +128,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex.getCause() instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
             body = validationProblem(List.of(toViolation(mismatch)), path(request));
         } else {
-            body = problem(HttpStatus.BAD_REQUEST, "malformed-request", "Malformed request",
+            body = ProblemDetails.create(HttpStatus.BAD_REQUEST, "malformed-request", "Malformed request",
                     "The request body is missing or is not valid JSON.", path(request));
         }
         return handleExceptionInternal(ex, body, headers, HttpStatus.BAD_REQUEST, request);
@@ -165,7 +164,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
         if (response != null && response.getBody() instanceof ProblemDetail pd) {
             if (ABOUT_BLANK.equals(pd.getType())) {
-                pd.setType(URI.create(ERROR_BASE + slug(statusCode)));
+                pd.setType(URI.create(ProblemDetails.ERROR_BASE + slug(statusCode)));
             }
             if (pd.getInstance() == null) {
                 pd.setInstance(URI.create(path(request)));
@@ -179,7 +178,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String detail = unique.stream()
                 .map(v -> "Field '" + v.field() + "' " + v.message())
                 .collect(Collectors.joining("; ")) + ".";
-        ProblemDetail pd = problem(HttpStatus.BAD_REQUEST, "validation", "Validation failed", detail, instance);
+        ProblemDetail pd = ProblemDetails.create(HttpStatus.BAD_REQUEST, "validation", "Validation failed",
+                detail, instance);
         pd.setProperty("errors", unique);
         return pd;
     }
@@ -253,15 +253,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static String codeOrDefault(String code) {
         return code == null ? "Invalid" : code;
-    }
-
-    private static ProblemDetail problem(HttpStatus status, String typeSlug, String title,
-                                         String detail, String instance) {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
-        pd.setType(URI.create(ERROR_BASE + typeSlug));
-        pd.setTitle(title);
-        pd.setInstance(URI.create(instance));
-        return pd;
     }
 
     private static String path(WebRequest request) {
