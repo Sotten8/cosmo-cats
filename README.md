@@ -3,17 +3,21 @@
 Java 21, Spring Boot 3.5, Gradle (Kotlin DSL), MapStruct.
 
 ## Run
-Terminal 1 - the 3rd-party stub (only needed for `/api/v1/delivery-estimates`):
+Local tokens and an API key (see **Security**; the tokens are valid for one hour):
 
-    ./gradlew wiremockRun        # WireMock on http://localhost:8089, mappings in ./wiremock/mappings
+    ./gradlew localCredentials
 
-Terminal 2 - the database (PostgreSQL 16, see `docker-compose.yml`):
+The database (PostgreSQL 16) and WireMock (JWKS and the 3rd-party delivery stub on http://localhost:8089):
 
-    docker compose up -d db
+    docker compose up -d
 
-Terminal 3 - the application:
+The application (in PowerShell: `$env:COSMO_API_KEY_SHA256_HASHES = "<hash>"`, then `./gradlew bootRun`):
 
-    ./gradlew bootRun            # http://localhost:8080/api/v1/products
+    COSMO_API_KEY_SHA256_HASHES=<hash> ./gradlew bootRun     # http://localhost:8080/api/v1/products
+
+Without authentication (local runs only):
+
+    ./gradlew bootRun --args='--spring.profiles.active=no-auth'
 
 ## Contract
 `src/main/resources/api-specs/cosmo-cats-api.yml` (open it in https://editor.swagger.io)
@@ -41,11 +45,12 @@ Dependencies point only inwards: `web -> application -> domain`; `infrastructure
     |  |- persistence    JPA adapters (Jpa*Repository), entities, Spring Data interfaces, projections
     |  `- delivery       DeliveryClient (RestClient) + its settings and wire format
     `- web               REST API
-       |- controller     ProductController, DeliveryController
+       |- controller     ProductController, DeliveryController, ReportController
        |- dto            request / response
        |- mapper         MapStruct mappers
        |- validation     @CosmicWordCheck
-       `- error          GlobalExceptionHandler (RFC 9457), FieldViolation
+       |- error          GlobalExceptionHandler (RFC 9457), ProblemDetails, FieldViolation
+       `- security       filter chains, ApiKeyAuthenticationFilter, 401/403 handler, no-auth profile
 
 ## Demo data
 Categories (ids are fixed so they can be used in requests):
@@ -66,10 +71,34 @@ and a human-readable `message`.
 | Situation                                    | Status |
 |----------------------------------------------|--------|
 | Invalid body / parameters                    | 400    |
+| No valid token or API key                    | 401    |
+| Valid token, but the role is not allowed     | 403    |
+| Token cannot be checked (JWKS not reachable) | 503    |
 | Product or category not found                | 404    |
 | Product name already taken in its category   | 409    |
 | Delivery service answered with an error      | 502    |
 | Delivery service timed out                   | 504    |
+
+## Security
+The app only checks tokens, it does not issue them. Locally WireMock plays the authorization server
+and serves its public keys (JWKS).
+
+- Requests need `Authorization: Bearer <token>`. The signature, `exp`, `iss` and `aud` are checked.
+- Roles come from the `roles` claim and are checked with `@PreAuthorize` in the services:
+
+| Role    | Can                                                             |
+|---------|-----------------------------------------------------------------|
+| `USER`  | read products, place orders, get delivery estimates             |
+| `ADMIN` | everything above, change products and categories, manage orders |
+
+- `GET /api/v1/reports/top-selling-products` is for other services: it takes an API key in `X-API-KEY`
+  instead of a token. The app keeps only SHA-256 hashes of the keys (`COSMO_API_KEY_SHA256_HASHES`,
+  comma-separated).
+
+`./gradlew localCredentials` prints a `USER` token, an `ADMIN` token (valid for one hour), an API key and its
+hash. The private key stays in `build/`. Example requests are in `requests.http`.
+
+The `no-auth` profile turns security off. It is only for local runs.
 
 ## Testing
 All test running and coverage check:

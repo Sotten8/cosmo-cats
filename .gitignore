@@ -5,3 +5,4 @@ out/
 *.iml
 .DS_Store
 !gradle/wrapper/gradle-wrapper.jar
+wiremock/__files/jwks.json

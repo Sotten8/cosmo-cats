@@ -14,19 +14,19 @@ jobs:
     steps:
       # Checkout the code
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       # Set up JDK 17 (you can change to another version if needed)
       # As I did change to JDK 21
       - name: Set up JDK 21
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
 
       # Cache Gradle dependencies
       - name: Cache Gradle dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -37,23 +37,29 @@ jobs:
       - name: Grant execute permission for Gradlew
         run: chmod +x ./gradlew
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+          add-job-summary: never
+
       # Run Gradle build and tests with coverage
       - name: Build with Gradle
-        uses: gradle/gradle-build-action@v3
-        with:
-          arguments: build
-          cache-disabled: true
-          generate-job-summary: false
+        run: ./gradlew build
 
-      # Add Test summary into actions result
-      - name: Add test summary
+      # Add Test and coverage summary into actions result
+      - name: Add test and coverage summary
         if: always()
-        run: cat build/reports/tests/test-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: |
+          cat build/reports/tests/test-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          awk -F, 'NR > 1 { missed += $8; covered += $9 }
+            END { if (missed + covered > 0) printf "%sLine coverage: %.1f%% (%d of %d lines)%s", ORS, 100 * covered / (missed + covered), covered, missed + covered, ORS }' \
+            build/reports/coverage/coverage.csv >> "$GITHUB_STEP_SUMMARY" || true
 
       # Upload the JaCoCo test coverage report
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-coverage-report
           path: build/reports/coverage/
