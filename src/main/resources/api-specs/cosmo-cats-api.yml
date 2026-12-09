@@ -17,6 +17,8 @@ tags:
     description: Delivery estimates from a 3rd-party service
   - name: Reports
     description: Aggregated reports for other services (API key)
+  - name: Cosmo Cats
+    description: Cosmo cats, behind the cosmoCats feature flag
 security:
   - bearerAuth: []
 
@@ -223,6 +225,34 @@ paths:
           $ref: '#/components/responses/BadGateway'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/cosmo-cats:
+    get:
+      tags: [Cosmo Cats]
+      operationId: getCosmoCats
+      summary: List cosmo cats
+      description: >
+        Works only while the feature flag feature.cosmoCats.enabled is true. When the flag is off,
+        404 is returned.
+      responses:
+        '200':
+          description: Cosmo cats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CosmoCat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/FeatureNotAvailable'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -441,6 +471,20 @@ components:
           type: integer
           format: int64
           example: 7
+    CosmoCat:
+      type: object
+      required: [id, name, homePlanet]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: c0000000-0000-0000-0000-000000000001
+        name:
+          type: string
+          example: Nebula
+        homePlanet:
+          type: string
+          example: Mars
     FieldViolation:
       type: object
       required: [field, code, message]
@@ -511,6 +555,12 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     UnknownProductOrCategory:
       description: Product not found, or category not found - the category given in categoryId does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    FeatureNotAvailable:
+      description: The feature is turned off by its feature flag
       content:
         application/problem+json:
           schema:
