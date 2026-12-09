@@ -209,3 +209,7 @@ X-API-KEY: {{apiKey}}
 ### 24. Report without the API key (a bearer token is not enough) -> 401 problem+json
 GET http://localhost:8080/api/v1/reports/top-selling-products
 Authorization: Bearer {{adminToken}}
+
+### 25. Cosmo cats -> 200 (404 problem+json when started with FEATURE_COSMOCATS_ENABLED=false)
+GET http://localhost:8080/api/v1/cosmo-cats
+Authorization: Bearer {{userToken}}

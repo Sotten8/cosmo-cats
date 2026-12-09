@@ -1,6 +1,7 @@
 package com.cosmocats.marketplace.web.security;
 
 import com.cosmocats.marketplace.application.category.CategoryService;
+import com.cosmocats.marketplace.application.cosmocat.CosmoCatService;
 import com.cosmocats.marketplace.application.order.OrderService;
 import com.cosmocats.marketplace.application.product.ProductService;
 import com.cosmocats.marketplace.application.report.ReportService;
@@ -27,6 +28,8 @@ class MethodSecurityIT extends AbstractPostgresTest {
     private OrderService orderService;
     @Autowired
     private ReportService reportService;
+    @Autowired
+    private CosmoCatService cosmoCatService;
 
     @Test
     void anonymousCallIsRejected() {
@@ -54,6 +57,19 @@ class MethodSecurityIT extends AbstractPostgresTest {
     @WithMockUser(roles = "USER")
     void userCannotManageOrders() {
         assertThatThrownBy(() -> orderService.findAll(0, 10))
+                .isInstanceOf(AuthorizationDeniedException.class);
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void userCanGetCosmoCatsWhenFeatureIsEnabled() {
+        assertThat(cosmoCatService.getCosmoCats()).isNotEmpty();
+    }
+
+    @Test
+    @WithMockUser(roles = "SERVICE")
+    void serviceCannotGetCosmoCats() {
+        assertThatThrownBy(() -> cosmoCatService.getCosmoCats())
                 .isInstanceOf(AuthorizationDeniedException.class);
     }
 

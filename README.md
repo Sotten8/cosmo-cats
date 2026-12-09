@@ -32,7 +32,7 @@ Dependencies point only inwards: `web -> application -> domain`; `infrastructure
     |- domain            business model and rules, no framework code
     |  |- model          Product, Money, Category, Cart, Order, ...
     |  |- exception      ProductNotFoundException, OrderNotFoundException, InsufficientStockException, ...
-    |  |- repository     ports: ProductRepository, CategoryRepository, OrderRepository
+    |  |- repository     ports: ProductRepository, CategoryRepository, OrderRepository, CosmoCatRepository
     |  `- common         PageResult
     |- application       use cases
     |  |- product        ProductService (+ ProductServiceImpl)
@@ -40,12 +40,16 @@ Dependencies point only inwards: `web -> application -> domain`; `infrastructure
     |  |- order          OrderService (+ OrderServiceImpl, placing an order)
     |  |- report         ReportService (+ ReportServiceImpl, most bought products)
     |  |- delivery       DeliveryEstimateService (+ DeliveryEstimateServiceImpl), DeliveryEstimator (port), DeliveryEstimate
-    |  `- exception      DeliveryServiceException, DeliveryTimeoutException
+    |  |- cosmocat       CosmoCatService (+ CosmoCatServiceImpl)
+    |  |- feature        Feature, @FeatureToggle, FeatureToggleService
+    |  `- exception      DeliveryServiceException, DeliveryTimeoutException, FeatureNotAvailableException
     |- infrastructure    adapters to the outside world
     |  |- persistence    JPA adapters (Jpa*Repository), entities, Spring Data interfaces, projections
-    |  `- delivery       DeliveryClient (RestClient) + its settings and wire format
+    |  |- delivery       DeliveryClient (RestClient) + its settings and wire format
+    |  |- cosmocat       InMemoryCosmoCatRepository
+    |  `- feature        FeatureToggleConfig (flags from the config), FeatureToggleAspect
     `- web               REST API
-       |- controller     ProductController, DeliveryController, ReportController
+       |- controller     ProductController, DeliveryController, ReportController, CosmoCatController
        |- dto            request / response
        |- mapper         MapStruct mappers
        |- validation     @CosmicWordCheck
@@ -75,6 +79,7 @@ and a human-readable `message`.
 | Valid token, but the role is not allowed     | 403    |
 | Token cannot be checked (JWKS not reachable) | 503    |
 | Product or category not found                | 404    |
+| Feature is turned off by its feature flag    | 404    |
 | Product name already taken in its category   | 409    |
 | Delivery service answered with an error      | 502    |
 | Delivery service timed out                   | 504    |
@@ -86,10 +91,10 @@ and serves its public keys (JWKS).
 - Requests need `Authorization: Bearer <token>`. The signature, `exp`, `iss` and `aud` are checked.
 - Roles come from the `roles` claim and are checked with `@PreAuthorize` in the services:
 
-| Role    | Can                                                             |
-|---------|-----------------------------------------------------------------|
-| `USER`  | read products, place orders, get delivery estimates             |
-| `ADMIN` | everything above, change products and categories, manage orders |
+| Role    | Can                                                                |
+|---------|--------------------------------------------------------------------|
+| `USER`  | read products and cosmo cats, place orders, get delivery estimates |
+| `ADMIN` | everything above, change products and categories, manage orders    |
 
 - `GET /api/v1/reports/top-selling-products` is for other services: it takes an API key in `X-API-KEY`
   instead of a token. The app keeps only SHA-256 hashes of the keys (`COSMO_API_KEY_SHA256_HASHES`,
@@ -99,6 +104,17 @@ and serves its public keys (JWKS).
 hash. The private key stays in `build/`. Example requests are in `requests.http`.
 
 The `no-auth` profile turns security off. It is only for local runs.
+
+## Feature flags
+Flags are in `application.properties`:
+
+    feature.cosmoCats.enabled=true
+    feature.kittyProducts.enabled=false
+
+A method marked with `@FeatureToggle(Feature.COSMO_CATS)` runs only while its flag is on, otherwise it throws
+`FeatureNotAvailableException` (404). A flag that is not set counts as off. A flag can be changed for one run
+with an environment variable, e.g. `FEATURE_COSMOCATS_ENABLED=false ./gradlew bootRun`
+(in PowerShell: `$env:FEATURE_COSMOCATS_ENABLED = "false"`). `GET /api/v1/cosmo-cats` is behind the `cosmoCats` flag.
 
 ## Testing
 All test running and coverage check:
