@@ -2,6 +2,7 @@ package com.cosmocats.marketplace.web.error;
 
 import com.cosmocats.marketplace.application.exception.DeliveryServiceException;
 import com.cosmocats.marketplace.application.exception.DeliveryTimeoutException;
+import com.cosmocats.marketplace.application.exception.FeatureNotAvailableException;
 import com.cosmocats.marketplace.domain.exception.CategoryNotFoundException;
 import com.cosmocats.marketplace.domain.exception.DuplicateCategoryNameException;
 import com.cosmocats.marketplace.domain.exception.DuplicateProductNameException;
@@ -58,6 +59,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             OrderNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex, HttpServletRequest request) {
         return ProblemDetails.create(HttpStatus.NOT_FOUND, "not-found", "Resource not found",
+                ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(FeatureNotAvailableException.class)
+    public ProblemDetail handleFeatureNotAvailable(FeatureNotAvailableException ex, HttpServletRequest request) {
+        log.info("{} on {}", ex.getMessage(), request.getRequestURI());
+        return ProblemDetails.create(HttpStatus.NOT_FOUND, "feature-not-available", "Feature not available",
                 ex.getMessage(), request.getRequestURI());
     }
 
